@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 
 export type ProfileId = 'eeshan' | 'arya' | 'ayaan' | 'ayank';
 
@@ -8,6 +8,7 @@ export interface Profile {
   id: ProfileId;
   name: string;
   emoji: string;
+  profilePicture?: string; // Base64 or URL
   theme: {
     primary: string;
     secondary: string;
@@ -92,19 +93,53 @@ interface ProfileContextType {
   profile: Profile | null;
   setProfile: (profile: Profile | null) => void;
   isLoggedIn: boolean;
+  isAdmin: boolean;
+  setProfilePicture: (profileId: ProfileId, imageData: string) => void;
+  getProfilePicture: (profileId: ProfileId) => string | null;
 }
 
 const ProfileContext = createContext<ProfileContextType>({
   profile: null,
   setProfile: () => {},
   isLoggedIn: false,
+  isAdmin: false,
+  setProfilePicture: () => {},
+  getProfilePicture: () => null,
 });
 
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  // Load admin status when profile changes
+  useEffect(() => {
+    if (profile) {
+      const { USER_CREDENTIALS } = require('../config/users');
+      const creds = Object.values(USER_CREDENTIALS) as any[];
+      const userCred = creds.find((c: any) => c.profileId === profile.id);
+      setIsAdmin(userCred?.isAdmin ?? false);
+      
+      // Load profile picture from localStorage
+      const savedPicture = localStorage.getItem(`profilePicture_${profile.id}`);
+      if (savedPicture) {
+        setProfile({ ...profile, profilePicture: savedPicture });
+      }
+    }
+  }, [profile?.id]);
+
+  const setProfilePicture = (profileId: ProfileId, imageData: string) => {
+    localStorage.setItem(`profilePicture_${profileId}`, imageData);
+    if (profile?.id === profileId) {
+      setProfile({ ...profile, profilePicture: imageData });
+    }
+  };
+
+  const getProfilePicture = (profileId: ProfileId): string | null => {
+    return localStorage.getItem(`profilePicture_${profileId}`);
+  };
 
   return (
-    <ProfileContext.Provider value={{ profile, setProfile, isLoggedIn: !!profile }}>
+    <ProfileContext.Provider value={{ profile, setProfile, isLoggedIn: !!profile, isAdmin, setProfilePicture, getProfilePicture }}>
       {children}
     </ProfileContext.Provider>
   );

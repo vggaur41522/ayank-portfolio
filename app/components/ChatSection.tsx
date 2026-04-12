@@ -129,7 +129,7 @@ function unreadCount(messages: Message[], me: string, tab: string, lastSeen: num
 
 // ── Main component ─────────────────────────────────────────────────────────────
 export default function ChatSection() {
-  const { profile } = useProfile();
+  const { profile, isAdmin, getProfilePicture } = useProfile();
   const me = profile?.id ?? '';
 
   const [messages, setMessages] = useState<Message[]>([]);
@@ -140,6 +140,7 @@ export default function ChatSection() {
   const [error, setError] = useState('');
   // Track when user last viewed each tab to compute unread badges
   const [lastSeen, setLastSeen] = useState<Record<string, number>>({});
+  const [hoveredMessageId, setHoveredMessageId] = useState<string | null>(null);
 
   // ── Voice-to-text state ──
   const [listening, setListening] = useState(false);
@@ -285,6 +286,11 @@ export default function ChatSection() {
     }
   };
 
+  const deleteMessage = (messageId: string) => {
+    setMessages(prev => prev.filter(m => m.id !== messageId));
+    playClick();
+  };
+
   const myColors = ALL_USERS[me] ?? ALL_USERS.ayank;
   const visible = filterMessages(messages, me, activeTab);
   const grouped = groupByDate(visible);
@@ -348,14 +354,27 @@ export default function ChatSection() {
             style={{ background: 'rgba(255,255,255,0.04)' }}
           >
             <div className="flex -space-x-2">
-              {USER_ORDER.map((u, i) => (
-                <div
-                  key={i}
-                  className="w-9 h-9 rounded-full bg-white/10 border-2 border-white/20 flex items-center justify-center text-base"
-                >
-                  {ALL_USERS[u]?.emoji}
-                </div>
-              ))}
+              {USER_ORDER.map((u, i) => {
+                const profilePic = getProfilePicture(u as any);
+                return (
+                  <div key={i} className="relative group">
+                    {profilePic ? (
+                      <img
+                        src={profilePic}
+                        alt={u}
+                        className="w-9 h-9 rounded-full border-2 border-white/20 object-cover"
+                      />
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-white/10 border-2 border-white/20 flex items-center justify-center text-base">
+                        {ALL_USERS[u]?.emoji}
+                      </div>
+                    )}
+                    <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 border border-white/20 rounded-lg px-2 py-1 text-xs text-white whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                      {u}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
             <div>
               <p className="text-white font-bold text-sm">Ayank&apos;s Squad</p>
@@ -364,6 +383,11 @@ export default function ChatSection() {
             <div className="ml-auto flex items-center gap-1.5">
               <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span className="text-emerald-400 text-xs font-medium">Live</span>
+              {isAdmin && (
+                <span className="ml-2 px-2.5 py-0.5 rounded-full bg-red-500/20 border border-red-500/30 text-red-300 text-xs font-semibold">
+                  👑 Admin
+                </span>
+              )}
             </div>
           </div>
 
@@ -447,6 +471,7 @@ export default function ChatSection() {
                       const senderColors = ALL_USERS[msg.from] ?? ALL_USERS.ayank;
                       const prev = group.messages[i - 1];
                       const showSender = !prev || prev.from !== msg.from;
+                      const profilePicture = getProfilePicture(msg.from as any);
 
                       return (
                         <motion.div
@@ -454,18 +479,30 @@ export default function ChatSection() {
                           initial={{ opacity: 0, y: 8, scale: 0.96 }}
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           transition={{ duration: 0.2 }}
-                          className={`flex gap-2 mb-1 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}
+                          className={`flex gap-2 mb-1 group ${isMe ? 'flex-row-reverse' : 'flex-row'}`}
+                          onMouseEnter={() => setHoveredMessageId(msg.id)}
+                          onMouseLeave={() => setHoveredMessageId(null)}
                         >
-                          {/* Avatar */}
+                          {/* Avatar with profile picture */}
                           {showSender ? (
-                            <div className="w-8 h-8 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-sm flex-shrink-0 mt-auto">
-                              {msg.fromEmoji}
+                            <div className="flex-shrink-0 mt-auto relative">
+                              {profilePicture ? (
+                                <img
+                                  src={profilePicture}
+                                  alt={msg.from}
+                                  className="w-8 h-8 rounded-full border border-white/20 object-cover"
+                                />
+                              ) : (
+                                <div className="w-8 h-8 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-sm flex-shrink-0">
+                                  {msg.fromEmoji}
+                                </div>
+                              )}
                             </div>
                           ) : (
                             <div className="w-8 flex-shrink-0" />
                           )}
 
-                          {/* Bubble */}
+                          {/* Bubble with delete button */}
                           <div className={`max-w-[72%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                             {showSender && (
                               <span
@@ -475,10 +512,28 @@ export default function ChatSection() {
                                 {isMe ? 'You' : capitalize(msg.from)}
                               </span>
                             )}
-                            <div
-                              className={`px-4 py-2.5 rounded-2xl bg-gradient-to-br border text-sm text-white leading-relaxed ${senderColors.color} ${isMe ? 'rounded-tr-sm border-white/20' : 'rounded-tl-sm border-white/10'}`}
-                            >
-                              {msg.text}
+                            <div className={`relative ${isMe ? 'flex-row-reverse' : 'flex-row'} flex gap-1.5 items-start`}>
+                              <div
+                                className={`px-4 py-2.5 rounded-2xl bg-gradient-to-br border text-sm text-white leading-relaxed ${senderColors.color} ${isMe ? 'rounded-tr-sm border-white/20' : 'rounded-tl-sm border-white/10'}`}
+                              >
+                                {msg.text}
+                              </div>
+                              
+                              {/* Delete button (only for admin) */}
+                              {isAdmin && hoveredMessageId === msg.id && (
+                                <motion.button
+                                  initial={{ opacity: 0, scale: 0.8 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.8 }}
+                                  onClick={() => deleteMessage(msg.id)}
+                                  className="mt-0.5 p-1 rounded-lg bg-red-500/20 hover:bg-red-500/40 border border-red-500/30 text-red-400 hover:text-red-300 transition-all flex-shrink-0"
+                                  title="Delete message"
+                                >
+                                  <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M6 18L18 6M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                                  </svg>
+                                </motion.button>
+                              )}
                             </div>
                             <span className="text-white/25 text-xs mt-0.5">
                               {formatTime(msg.timestamp)}
@@ -539,9 +594,17 @@ export default function ChatSection() {
             </AnimatePresence>
 
             <form onSubmit={sendMessage} className="flex gap-2 items-center">
-              <div className="w-8 h-8 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-sm flex-shrink-0">
-                {profile?.emoji ?? '⭐'}
-              </div>
+              {profile?.profilePicture ? (
+                <img
+                  src={profile.profilePicture}
+                  alt={profile.name}
+                  className="w-8 h-8 rounded-full object-cover border border-white/20 flex-shrink-0"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-sm flex-shrink-0">
+                  {profile?.emoji ?? '⭐'}
+                </div>
+              )}
               <input
                 ref={inputRef}
                 type="text"
