@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm add:*)",
+      "Bash(export PATH=\"$HOME/.nvm/versions/node/v24.8.0/bin:$PATH\")",
+      "Bash(npm install:*)"
+    ]
+  }
+}
