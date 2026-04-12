@@ -22,6 +22,7 @@ interface SpeechRecognition extends EventTarget {
 interface SpeechRecognitionEvent extends Event {
   results: SpeechRecognitionResultList;
   isFinal: boolean;
+  resultIndex: number;
 }
 
 interface SpeechRecognitionErrorEvent extends Event {
