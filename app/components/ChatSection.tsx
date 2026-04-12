@@ -286,9 +286,23 @@ export default function ChatSection() {
     }
   };
 
-  const deleteMessage = (messageId: string) => {
-    setMessages(prev => prev.filter(m => m.id !== messageId));
-    playClick();
+  const deleteMessage = async (messageId: string) => {
+    try {
+      const res = await fetch('/api/messages', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: messageId }),
+      });
+
+      if (res.ok) {
+        setMessages(prev => prev.filter(m => m.id !== messageId));
+        playClick();
+      } else {
+        setError('Could not delete message');
+      }
+    } catch {
+      setError('Could not delete message');
+    }
   };
 
   const myColors = ALL_USERS[me] ?? ALL_USERS.ayank;

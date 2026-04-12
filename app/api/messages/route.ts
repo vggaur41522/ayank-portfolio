@@ -80,3 +80,24 @@ export async function POST(req: NextRequest) {
   writeMessages(messages);
   return NextResponse.json(newMessage, { status: 201 });
 }
+
+export async function DELETE(req: NextRequest) {
+  const body = await req.json();
+  const { id } = body as { id: string };
+
+  if (!id) {
+    return NextResponse.json({ error: 'Message ID required' }, { status: 400 });
+  }
+
+  const messages = readMessages();
+  const messageIndex = messages.findIndex(m => m.id === id);
+
+  if (messageIndex === -1) {
+    return NextResponse.json({ error: 'Message not found' }, { status: 404 });
+  }
+
+  messages.splice(messageIndex, 1);
+  writeMessages(messages);
+
+  return NextResponse.json({ success: true, id }, { status: 200 });
+}
